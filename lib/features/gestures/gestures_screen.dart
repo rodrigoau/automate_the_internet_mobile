@@ -66,13 +66,28 @@ class _GestureTarget extends StatelessWidget {
       height: height,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [color, Color.lerp(color, Colors.white, 0.25)!],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Text(
         label,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white, fontSize: 16),
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -99,14 +114,14 @@ class _TapsTabState extends State<_TapsTab> {
       children: [
         GestureDetector(
           onTap: () => setState(() => _taps++),
-          child: const _GestureTarget(label: 'Tap me', color: Colors.indigo),
+          child: const _GestureTarget(label: 'Tap me', color: AppColors.indigo),
         ).actionId('gestures_tap_target'),
         const SizedBox(height: Gaps.md),
         GestureDetector(
           onDoubleTap: () => setState(() => _doubleTaps++),
           child: const _GestureTarget(
             label: 'Double tap me',
-            color: Colors.teal,
+            color: AppColors.tealAccent,
           ),
         ).actionId('gestures_double_tap_target'),
         const SizedBox(height: Gaps.md),
@@ -114,7 +129,7 @@ class _TapsTabState extends State<_TapsTab> {
           onLongPress: () => setState(() => _longPresses++),
           child: const _GestureTarget(
             label: 'Long press me (500 ms)',
-            color: Colors.deepOrange,
+            color: AppColors.coralAccent,
           ),
         ).actionId('gestures_long_press_target'),
         const SizedBox(height: Gaps.md),
@@ -143,41 +158,251 @@ class _SwipeTab extends StatefulWidget {
   State<_SwipeTab> createState() => _SwipeTabState();
 }
 
-class _SwipeTabState extends State<_SwipeTab> {
+class _SwipeCard {
+  const _SwipeCard(this.name, this.colors);
+
+  final String name;
+  final List<Color> colors;
+}
+
+const _swipeCards = [
+  _SwipeCard('Indigo', [AppColors.indigo, AppColors.violet]),
+  _SwipeCard('Teal', [AppColors.tealAccent, Color(0xFF2DD4BF)]),
+  _SwipeCard('Coral', [AppColors.coralAccent, Color(0xFFFB923C)]),
+  _SwipeCard('Purple', [AppColors.violet, AppColors.fuchsia]),
+  _SwipeCard('Ocean', [AppColors.blue, AppColors.sky]),
+  _SwipeCard('Forest', [AppColors.emerald, Color(0xFF34D399)]),
+];
+
+const _swipeIcons = {
+  'left': Icons.arrow_back_rounded,
+  'right': Icons.arrow_forward_rounded,
+  'up': Icons.arrow_upward_rounded,
+  'down': Icons.arrow_downward_rounded,
+};
+
+_SwipeCard _swipeCardAt(int index) => _swipeCards[index % _swipeCards.length];
+
+String _directionOf(Offset vector) => vector.dx.abs() > vector.dy.abs()
+    ? (vector.dx > 0 ? 'right' : 'left')
+    : (vector.dy > 0 ? 'down' : 'up');
+
+Offset _unitOf(String direction) => switch (direction) {
+  'left' => const Offset(-1, 0),
+  'right' => const Offset(1, 0),
+  'up' => const Offset(0, -1),
+  _ => const Offset(0, 1),
+};
+
+/// A card that was just swiped away and is flying off-screen.
+class _OutgoingCard {
+  const _OutgoingCard(this.index, this.direction, this.from, this.to);
+
+  final int index;
+  final String direction;
+  final Offset from;
+  final Offset to;
+}
+
+/// Card deck: the top card follows the finger, tilts, shows a direction
+/// stamp and flies away on release while the next card rises into place.
+/// Readouts update immediately on release; animations are purely visual,
+/// so assertions never depend on animation timing.
+class _SwipeTabState extends State<_SwipeTab> with TickerProviderStateMixin {
+  static const _deckDepth = 3;
+  static const _deckStep = 14.0;
+
   String _direction = 'none';
   int _count = 0;
+  Offset _drag = Offset.zero;
+  Offset _snapFrom = Offset.zero;
+  _OutgoingCard? _outgoing;
 
-  void _onPanEnd(DragEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond;
-    if (velocity.distance < 100) return;
-    final horizontal = velocity.dx.abs() > velocity.dy.abs();
-    setState(() {
-      _count++;
-      _direction = horizontal
-          ? (velocity.dx > 0 ? 'right' : 'left')
-          : (velocity.dy > 0 ? 'down' : 'up');
+  late final AnimationController _fly = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+  late final AnimationController _snap = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _fly
+      ..addListener(() => setState(() {}))
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          setState(() => _outgoing = null);
+        }
+      });
+    _snap.addListener(() {
+      final t = Curves.easeOutBack.transform(_snap.value);
+      setState(() => _drag = Offset.lerp(_snapFrom, Offset.zero, t)!);
     });
   }
 
   @override
+  void dispose() {
+    _fly.dispose();
+    _snap.dispose();
+    super.dispose();
+  }
+
+  void _onPanStart(DragStartDetails _) => _snap.stop();
+
+  void _onPanUpdate(DragUpdateDetails details) =>
+      setState(() => _drag += details.delta);
+
+  void _onPanEnd(DragEndDetails details, Size size) {
+    final velocity = details.velocity.pixelsPerSecond;
+    // A fast flick or a long enough drag counts as a swipe; otherwise the
+    // card springs back to the center.
+    final bool isSwipe =
+        velocity.distance >= 100 || _drag.distance > size.shortestSide / 4;
+    if (!isSwipe) {
+      _snapFrom = _drag;
+      _snap.forward(from: 0);
+      return;
+    }
+    final direction = _directionOf(velocity.distance >= 100 ? velocity : _drag);
+
+    final unit = _unitOf(direction);
+    setState(() {
+      _outgoing = _OutgoingCard(
+        _count,
+        direction,
+        _drag,
+        Offset(unit.dx * size.width * 1.4, unit.dy * size.height * 1.4),
+      );
+      _drag = Offset.zero;
+      _count++;
+      _direction = direction;
+    });
+    _fly.forward(from: 0);
+  }
+
+  Widget _deckCard(int depth, Size size) {
+    // While a card flies away, every card behind it rises one slot.
+    final rise = _outgoing == null
+        ? 1.0
+        : Curves.easeOutCubic.transform(_fly.value);
+    final slot = depth + (1 - rise);
+    final isTop = depth == 0;
+    final index = _count + depth;
+
+    Widget card = _SwipeCardView(
+      card: _swipeCardAt(index),
+      number: index + 1,
+      lastDirection: isTop ? _direction : null,
+      stamp: isTop && _drag.distance > 12 ? _directionOf(_drag) : null,
+      stampOpacity: (_drag.distance / 120).clamp(0.0, 1.0),
+    );
+
+    card = Transform.translate(
+      offset: Offset(0, slot * _deckStep),
+      child: Transform.scale(
+        scale: 1 - slot * 0.06,
+        alignment: Alignment.bottomCenter,
+        child: card,
+      ),
+    );
+
+    if (isTop) {
+      card = Transform.translate(
+        offset: _drag,
+        child: Transform.rotate(
+          angle: _drag.dx / size.width * 0.35,
+          child: card,
+        ),
+      );
+    }
+
+    return Opacity(opacity: (_deckDepth - slot).clamp(0.0, 1.0), child: card);
+  }
+
+  Widget _outgoingCard(_OutgoingCard out, Size size) {
+    final t = Curves.easeInCubic.transform(_fly.value);
+    final offset = Offset.lerp(out.from, out.to, t)!;
+    return Transform.translate(
+      offset: offset,
+      child: Transform.rotate(
+        angle: offset.dx / size.width * 0.35,
+        child: Opacity(
+          opacity: 1 - _fly.value * 0.4,
+          child: _SwipeCardView(
+            card: _swipeCardAt(out.index),
+            number: out.index + 1,
+            stamp: out.direction,
+            stampOpacity: 1,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final current = _swipeCardAt(_count);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const StatusMessage(
           id: 'gestures_swipe_instructions',
-          message: 'Swipe inside the box in any direction.',
+          message: 'Swipe the card in any direction to reveal the next one.',
         ),
         const SizedBox(height: Gaps.md),
         Expanded(
-          child: GestureDetector(
-            onPanEnd: _onPanEnd,
-            child: _GestureTarget(
-              label: 'Swipe area\nLast: $_direction',
-              color: Colors.blueGrey,
-              height: double.infinity,
-            ),
-          ).testId('gestures_swipe_area'),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final size = constraints.biggest;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onPanStart: _onPanStart,
+                onPanUpdate: _onPanUpdate,
+                onPanEnd: (details) => _onPanEnd(details, size),
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    bottom: _deckStep * (_deckDepth - 1),
+                  ),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    fit: StackFit.expand,
+                    children: [
+                      for (var depth = _deckDepth - 1; depth >= 0; depth--)
+                        _deckCard(depth, size),
+                      if (_outgoing case final out?) _outgoingCard(out, size),
+                    ],
+                  ),
+                ),
+              ).testId('gestures_swipe_area');
+            },
+          ),
+        ),
+        const SizedBox(height: Gaps.sm),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < _swipeCards.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _count % _swipeCards.length ? 22 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: _swipeCards[i].colors.first.withValues(
+                    alpha: i == _count % _swipeCards.length ? 1 : 0.35,
+                  ),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+          ],
+        ),
+        ValueReadout(
+          id: 'gestures_swipe_card',
+          label: 'Card',
+          value: '#${_count + 1} ${current.name}',
         ),
         ValueReadout(
           id: 'gestures_swipe_direction',
@@ -190,6 +415,139 @@ class _SwipeTabState extends State<_SwipeTab> {
           value: '$_count',
         ),
       ],
+    );
+  }
+}
+
+class _SwipeCardView extends StatelessWidget {
+  const _SwipeCardView({
+    required this.card,
+    required this.number,
+    this.lastDirection,
+    this.stamp,
+    this.stampOpacity = 0,
+  });
+
+  final _SwipeCard card;
+  final int number;
+
+  /// Only the top card shows the last detected direction.
+  final String? lastDirection;
+
+  /// Direction badge shown while dragging / flying away.
+  final String? stamp;
+  final double stampOpacity;
+
+  @override
+  Widget build(BuildContext context) {
+    const white = Colors.white;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: card.colors,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: card.colors.first.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 16,
+            left: 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: white.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Card #$number',
+                style: const TextStyle(
+                  color: white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  _swipeIcons[lastDirection] ?? Icons.swipe_rounded,
+                  color: white,
+                  size: 64,
+                ),
+                const SizedBox(height: Gaps.sm),
+                Text(
+                  card.name,
+                  style: const TextStyle(
+                    color: white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (lastDirection != null) ...[
+                  const SizedBox(height: Gaps.xs),
+                  Text(
+                    'Swipe area\nLast: $lastDirection',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: white.withValues(alpha: 0.85),
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (stamp != null)
+            Positioned(
+              top: 56,
+              left: 0,
+              right: 0,
+              child: Opacity(
+                opacity: stampOpacity,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: white, width: 3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(_swipeIcons[stamp], color: white, size: 22),
+                        const SizedBox(width: Gaps.xs),
+                        Text(
+                          stamp!.toUpperCase(),
+                          style: const TextStyle(
+                            color: white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -293,11 +651,11 @@ class _CarouselTab extends StatefulWidget {
 
 class _CarouselTabState extends State<_CarouselTab> {
   static const _slides = [
-    ('Welcome', Colors.indigo),
-    ('Discover', Colors.teal),
-    ('Practice', Colors.deepOrange),
-    ('Automate', Colors.purple),
-    ('Ship it', Colors.green),
+    ('Welcome', AppColors.indigo),
+    ('Discover', AppColors.tealAccent),
+    ('Practice', AppColors.coralAccent),
+    ('Automate', AppColors.violet),
+    ('Ship it', AppColors.emerald),
   ];
 
   final _controller = PageController();
@@ -429,9 +787,13 @@ class _ZoomTabState extends State<_ZoomTab> {
               minScale: 1,
               maxScale: 5,
               child: Container(
-                color: Colors.blueGrey.shade100,
+                color: Theme.of(context).colorScheme.primaryContainer,
                 alignment: Alignment.center,
-                child: const Icon(Icons.map_outlined, size: 160),
+                child: Icon(
+                  Icons.map_outlined,
+                  size: 160,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                ),
               ),
             ),
           ).testId('gestures_zoom_area'),
@@ -480,7 +842,7 @@ class _SlideToUnlockTabState extends State<_SlideToUnlockTab> {
         Icon(
           _unlocked ? Icons.lock_open : Icons.lock,
           size: 80,
-          color: _unlocked ? Colors.green : scheme.onSurfaceVariant,
+          color: _unlocked ? context.palette.success : scheme.onSurfaceVariant,
         ),
         const SizedBox(height: Gaps.lg),
         LayoutBuilder(
@@ -520,7 +882,7 @@ class _SlideToUnlockTabState extends State<_SlideToUnlockTab> {
                       child: CircleAvatar(
                         radius: _thumbSize / 2,
                         backgroundColor: _unlocked
-                            ? Colors.green
+                            ? context.palette.success
                             : scheme.primary,
                         child: Icon(
                           Icons.chevron_right,

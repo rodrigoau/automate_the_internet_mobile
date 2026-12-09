@@ -192,11 +192,7 @@ class _ProductCard extends StatelessWidget {
                     const SizedBox(height: Gaps.xs),
                     Row(
                       children: [
-                        Icon(
-                          Icons.star,
-                          size: 16,
-                          color: Colors.amber.shade700,
-                        ),
+                        Icon(Icons.star, size: 16, color: AppColors.amber),
                         Text(' ${product.rating}'),
                       ],
                     ),

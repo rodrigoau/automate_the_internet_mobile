@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../automation/test_id.dart';
+import '../widgets/common_widgets.dart';
 import '../../data/models/models.dart';
 import '../../features/alerts/alerts_screen.dart';
 import '../../features/api/api_playground_screen.dart';
@@ -10,7 +12,9 @@ import '../../features/auth/otp_screen.dart';
 import '../../features/auth/profile_screen.dart';
 import '../../features/auth/reset_password_screen.dart';
 import '../../features/auth/signup_screen.dart';
+import '../../features/challenges/challenges_screen.dart';
 import '../../features/controls/controls_screen.dart';
+import '../../features/device/device_screen.dart';
 import '../../features/forms/form_result_screen.dart';
 import '../../features/forms/forms_screen.dart';
 import '../../features/gestures/gestures_screen.dart';
@@ -18,6 +22,7 @@ import '../../features/home/home_screen.dart';
 import '../../features/home/splash_screen.dart';
 import '../../features/lists/lists_screen.dart';
 import '../../features/navigation/navigation_screens.dart';
+import '../../features/settings/settings_screen.dart';
 import '../../features/shop/cart_screen.dart';
 import '../../features/shop/order_result_screen.dart';
 import '../../features/shop/payment_screen.dart';
@@ -30,6 +35,7 @@ import '../../features/waits/waits_screen.dart';
 abstract final class AppRoutes {
   static const splash = '/';
   static const home = '/home';
+  static const settings = '/settings';
 
   static const login = '/auth/login';
   static const signup = '/auth/signup';
@@ -47,6 +53,8 @@ abstract final class AppRoutes {
   static const users = '/api/users';
   static const alerts = '/alerts';
   static const gestures = '/gestures';
+  static const challenges = '/challenges';
+  static const device = '/device';
 
   static const navigation = '/navigation';
   static const navTabs = '/navigation/tabs';
@@ -69,15 +77,18 @@ abstract final class AppRouter {
     final Widget page = switch (settings.name) {
       AppRoutes.splash => const SplashScreen(),
       AppRoutes.home => const HomeScreen(),
+      AppRoutes.settings => const SettingsScreen(),
       AppRoutes.login => const LoginScreen(),
       AppRoutes.signup => const SignupScreen(),
       AppRoutes.forgotPassword => const ForgotPasswordScreen(),
-      AppRoutes.otp => OtpScreen(args: args as OtpArgs),
-      AppRoutes.resetPassword => ResetPasswordScreen(email: args as String),
+      AppRoutes.otp when args is OtpArgs => OtpScreen(args: args),
+      AppRoutes.resetPassword when args is String => ResetPasswordScreen(
+        email: args,
+      ),
       AppRoutes.profile => const ProfileScreen(),
       AppRoutes.forms => const FormsScreen(),
-      AppRoutes.formResult => FormResultScreen(
-        values: args as Map<String, String>,
+      AppRoutes.formResult when args is Map<String, String> => FormResultScreen(
+        values: args,
       ),
       AppRoutes.controls => const ControlsScreen(),
       AppRoutes.lists => const ListsScreen(),
@@ -86,18 +97,24 @@ abstract final class AppRouter {
       AppRoutes.users => const UsersScreen(),
       AppRoutes.alerts => const AlertsScreen(),
       AppRoutes.gestures => const GesturesScreen(),
+      AppRoutes.challenges => const ChallengesScreen(),
+      AppRoutes.device => const DeviceScreen(),
       AppRoutes.navigation => const NavigationHubScreen(),
       AppRoutes.navTabs => const TabsScreen(),
       AppRoutes.navBottom => const BottomNavScreen(),
       AppRoutes.navStack => StackLevelScreen(level: args as int? ?? 1),
       AppRoutes.navPicker => const ColorPickerScreen(),
       AppRoutes.shop => const ProductsScreen(),
-      AppRoutes.productDetail => ProductDetailScreen(product: args as Product),
+      AppRoutes.productDetail when args is Product => ProductDetailScreen(
+        product: args,
+      ),
       AppRoutes.cart => const CartScreen(),
       AppRoutes.shipping => const ShippingScreen(),
       AppRoutes.payment => const PaymentScreen(),
-      AppRoutes.threeDs => ThreeDsScreen(paymentId: args as String),
-      AppRoutes.orderResult => OrderResultScreen(result: args as OrderOutcome),
+      AppRoutes.threeDs when args is String => ThreeDsScreen(paymentId: args),
+      AppRoutes.orderResult when args is OrderOutcome => OrderResultScreen(
+        result: args,
+      ),
       _ => _NotFoundScreen(name: settings.name),
     };
     return MaterialPageRoute<dynamic>(
@@ -108,6 +125,7 @@ abstract final class AppRouter {
   }
 }
 
+/// Shown for unknown routes or deep links that miss their arguments.
 class _NotFoundScreen extends StatelessWidget {
   const _NotFoundScreen({this.name});
 
@@ -116,8 +134,19 @@ class _NotFoundScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Not found')),
-      body: Center(child: Text('No route defined for $name')),
+      appBar: AppBar(title: const Text('Page not found')),
+      body: EmptyView(
+        id: 'not_found_title',
+        icon: Icons.explore_off_outlined,
+        title: 'Page not found',
+        message: 'No screen is available for "$name".',
+        action: FilledButton(
+          onPressed: () =>
+              Navigator.of(context)
+                  .pushNamedAndRemoveUntil(AppRoutes.home, (_) => false),
+          child: const Text('Go to home'),
+        ).actionId('not_found_home_button'),
+      ),
     );
   }
 }

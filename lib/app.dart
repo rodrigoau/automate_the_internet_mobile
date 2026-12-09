@@ -13,13 +13,17 @@ class AutomateTheInternetApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       services: services,
-      child: MaterialApp(
-        title: 'Automate The Internet',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
-        initialRoute: AppRoutes.splash,
-        onGenerateRoute: AppRouter.onGenerateRoute,
+      child: ListenableBuilder(
+        listenable: services.settings,
+        builder: (context, _) => MaterialApp(
+          title: 'Automate The Internet',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: services.settings.themeMode,
+          initialRoute: AppRoutes.splash,
+          onGenerateRoute: AppRouter.onGenerateRoute,
+        ),
       ),
     );
   }

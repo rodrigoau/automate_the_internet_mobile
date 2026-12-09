@@ -43,7 +43,9 @@ class ProductDetailScreen extends StatelessWidget {
           Text(
             product.inStock ? '${product.stock} in stock' : 'Out of stock',
             style: TextStyle(
-              color: product.inStock ? Colors.green.shade700 : Colors.red,
+              color: product.inStock
+                  ? context.palette.success
+                  : Theme.of(context).colorScheme.error,
             ),
           ).testId('product_detail_stock'),
           const SizedBox(height: Gaps.md),

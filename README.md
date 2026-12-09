@@ -1,6 +1,8 @@
 # Automate The Internet — Mobile
 
-A Flutter (Android) app for **practicing mobile automation with Appium**. It brings together in one place the screens and challenges you find in real apps: forms, login/signup with OTP, a payment gateway with 3‑D Secure, native controls, infinite-scroll lists, waits, simulated HTTP requests, navigation, dialogs (Flutter and **native Android**) and gestures.
+A Flutter (Android) app for **practicing mobile automation with Appium**. It brings together in one place the screens and challenges you find in real apps: forms, login/signup with OTP, a payment gateway with 3‑D Secure, native controls, infinite-scroll lists, waits, simulated HTTP requests, navigation, dialogs (Flutter and **native Android**), gestures, dynamic elements (add/remove, async controls, sortable tables, overlays) and device-level scenarios (runtime permissions, clipboard, deep links, app lifecycle, intents to other apps).
+
+It ships with a cohesive design system (indigo/coral brand palette, light and dark mode) so it looks and behaves like a real product.
 
 Everything works **offline**: requests are answered by an in-memory simulated backend with latency, HTTP status codes and real JSON bodies.
 
@@ -47,6 +49,8 @@ Notes:
 - Buttons, checkboxes, switches and tiles expose their state (`enabled`, `checked`, `selected`) on the same element that has the id.
 - The app enables the accessibility tree on startup (`ensureSemantics`), so UiAutomator2 sees every element from the first frame.
 - The **native Toast and AlertDialog** (*Alerts & Dialogs* screen) are real Android views: locate them with `//android.widget.Toast` and `android:id/button1` / `android:id/button2`.
+- **Permission prompts** (*Device & System*) are shown by the system's permission controller, e.g. `com.android.permissioncontroller:id/permission_allow_foreground_only_button` / `permission_deny_button`. Leave `appium:autoGrantPermissions` off (the default) to practice them; turn it on to skip them.
+- Scrollable tab bars (*Lists*, *Gestures*, *Dynamic Elements*) may leave the last tabs off-screen: scroll the tab bar before tapping them.
 
 ## 3. Test data
 
@@ -76,7 +80,20 @@ Accounts created in *Sign up* can be used to log in for as long as the app stays
 
 ## 4. Screens and challenges
 
-The app opens with a **2.5 s splash screen** (first challenge: wait for `home_screen_title`). The Home screen lists each module with the id `home_card_<module>`.
+The app opens with a **2.5 s splash screen** (first challenge: wait for `home_screen_title`).
+
+### Home
+- Module grid with the id `home_card_<module>` (2 columns, lazily built: scroll to reach the last cards).
+- Greeting `home_greeting` (shows the user's name once logged in) and an "Explored" progress card `home_progress_value` (`3 / 12`) that counts modules opened this session.
+- Search `home_search_input` (+ `home_search_clear_button`), category chips `home_filter_all|inputs|flows|data|device`, result counter `home_results_count` and empty state `home_search_empty` / `home_clear_filters_button`.
+- App bar: `home_account_button` (login / profile) and `home_settings_button`.
+
+### Settings (`home_settings_button`)
+- Theme `settings_theme_light|dark|system` (whole app switches live) with readout `settings_theme_value`.
+- Switches `settings_push_switch`, `settings_email_switch` (**disabled unless push is on**), `settings_biometric_switch`.
+- Language single-choice dialog: `settings_language_tile` → `settings_language_option_<language>`, value in `settings_language_value`.
+- `settings_licenses_tile` (license page), `settings_app_version`, account card (`settings_account_name`, `settings_sign_in_button`).
+- **Reset app data** `settings_reset_button` → `settings_reset_confirm_button` / `settings_reset_cancel_button`: logs out, empties the cart and restores settings and network conditions. Handy as a test `@BeforeEach`.
 
 ### Login & Sign up (`home_card_auth`)
 - **Login**: `login_email_input`, `login_password_input`, `login_password_input_toggle`, `login_remember_checkbox`, `login_submit_button`, `login_error_message`, `login_forgot_password_link`, `login_signup_link`.
@@ -124,7 +141,36 @@ Drawer (`nav_drawer_button`), swipeable tabs, bottom navigation that keeps each 
 Simple alert, confirmation (confirm / cancel / tap outside), prompt with input, options dialog, non-dismissible dialog that requires ticking a checkbox, 3 s loading dialog, bottom sheet, snackbar with UNDO, material banner, tooltip (long press), date / date range / time pickers and **native Toast + AlertDialog**. The result of each action appears in `alerts_last_result`.
 
 ### Gestures (`home_card_gestures`)
-Tap, double tap, long press, swipe with direction detection, **drag & drop** (long press + move), `PageView` carousel, **pinch to zoom** (multi‑touch) and "slide to unlock".
+Tap, double tap, long press, **swipeable card deck** (the card follows the finger and flies off in the swipe direction; readouts `gestures_swipe_direction`, `gestures_swipe_count` and `gestures_swipe_card` = `#2 Teal`), **drag & drop** (long press + move), `PageView` carousel, **pinch to zoom** (multi‑touch) and "slide to unlock".
+
+### Dynamic Elements (`home_card_challenges`)
+Tabs `challenges_tab_add_remove|controls|content|table|overlays`:
+- **Elements**: `challenges_add_button` creates `challenges_element_<n>` with its own `challenges_delete_button_<n>`. Ids keep their sequence number after deletions, so don't rely on positions. Max 10 elements; `challenges_clear_button`.
+- **Controls**: after a **2 s** async delay (`challenges_checkbox_loading` / `challenges_input_loading`) the checkbox `challenges_dynamic_checkbox` is removed from the tree / added back ("It's gone!" / "It's back!") and the input `challenges_dynamic_input` is enabled / disabled. A third section toggles an element between **visible**, **invisible** (still in the tree, `isDisplayed` = false) and **gone** (`challenges_visibility_visible|invisible|gone`).
+- **Content**: changes on every `challenges_reload_button`. Random text rows (`challenges_content_row_<1-3>`), a menu where `challenges_menu_gallery` only exists on some loads, a button that shifts position (`challenges_shifting_button`), a text with a random typo (`challenges_typo_text`) and a notification with a random outcome (`challenges_notification_message`).
+- **Table**: 24 employees in a sortable table (`challenges_table_header_name|department|salary|status`), filter `challenges_table_search_input`, pages of 5 (`challenges_table_prev_button`, `challenges_table_next_button`, `challenges_table_page` = "Page 1 of 5 · 24 rows"), row checkboxes `challenges_table_select_<id>` / `challenges_table_select_all` and bulk `challenges_table_delete_button`. Cells: `challenges_table_cell_<id>_<column>`. Scrolls horizontally on narrow screens.
+- **Overlays**: an **entry ad** opens on its own 0.8 s after the tab loads (`challenges_ad_title`, `challenges_ad_close_button`); a **cookie banner** covers `challenges_subscribe_button` and swallows taps until `challenges_cookie_accept_button` / `challenges_cookie_decline_button`; a **speed-dial FAB** (`challenges_fab` → `challenges_fab_photo|note|task`); a **long-press context menu** on `challenges_file_report|photo|notes` (`challenges_context_open|rename|share|delete`).
+
+### Device & System (`home_card_device`)
+- **Runtime permissions** (camera, location, notifications): `device_permission_<name>_button` opens the real system prompt; `device_permission_<name>_status` = `granted` / `denied` / `permanently denied`. `device_open_settings_button` opens the app's Android settings; statuses refresh when you come back.
+- **Clipboard**: `device_clipboard_input`, `device_copy_button`, `device_paste_button` → `device_clipboard_value`. Pair with `driver.setClipboardText()` / `getClipboardText()`.
+- **App lifecycle**: `device_lifecycle_state`, `device_resume_count` and a log `device_lifecycle_log`. Practice `driver.runAppInBackground(Duration.ofSeconds(3))`.
+- **Screen & keyboard**: `device_orientation_value` (rotate the device), `device_screen_size`, `device_text_scale`, `device_keyboard_state` (`visible` / `hidden`) with `device_keyboard_input`.
+- **Deep links** (`device_deeplink_shop|cart|settings`), see below.
+- **Leave the app**: `device_share_button` (Android share sheet), `device_open_browser_button` (Chrome), `device_dial_button` (dialer). `device_intent_status` changes to "Returned to the app" when you come back (`driver.activateApp(...)`).
+
+### Deep links
+Scheme `automate://app/<route>` opens any screen that needs no arguments, e.g. `automate://app/shop/cart`, `automate://app/settings`, `automate://app/challenges`, `automate://app/api/users`. On a cold start the splash still shows, then the deep-linked screen stays on top with Home behind it. Unknown routes, or routes that need data (like a product detail), show `not_found_title` with `not_found_home_button`.
+
+```bash
+adb shell am start -W -a android.intent.action.VIEW -d "automate://app/shop/cart" com.example.automate_the_internet_mobile
+```
+
+```java
+driver.executeScript("mobile: deepLink", Map.of(
+    "url", "automate://app/settings",
+    "package", "com.example.automate_the_internet_mobile"));
+```
 
 ## 5. Example (Java + Appium java-client)
 
@@ -166,20 +212,20 @@ lib/
   core/
     automation/test_id.dart     # .testId() / .actionId() -> resource-id + ValueKey
     di/app_scope.dart           # dependency injection (InheritedWidget)
-    routing/app_router.dart     # named routes
-    theme/                      # Material 3, light/dark mode
-    platform/native_ui.dart     # MethodChannel -> native Toast / AlertDialog
+    routing/app_router.dart     # named routes, type-safe arguments (deep-link safe)
+    theme/app_theme.dart        # palette (AppColors), semantic colors (AppPalette), component themes
+    platform/native_ui.dart     # MethodChannel -> Toast, AlertDialog, permissions, intents
     utils/                      # validators and formatters (card, date)
-    widgets/                    # shared components
+    widgets/                    # shared components (SectionCard, StatusMessage, EmptyView…)
   data/
     network/                    # simulated backend, request/response
-    models/ repositories/       # Auth, Shop, Users, Cart
+    models/ repositories/       # Auth, Shop, Users, Cart, Settings
   features/<module>/            # one folder per practice module
-android/app/src/main/kotlin/.../MainActivity.kt   # native channel
-test/                           # backend, validators and widgets
+android/app/src/main/kotlin/.../MainActivity.kt   # native channel (UI, permissions, intents)
+test/                           # backend, validators, widgets and feature flows
 ```
 
-- Material 3, no external dependencies (Flutter SDK only).
+- Material 3, no external dependencies (Flutter SDK only). Colors come from `AppColors` / `context.palette`, never hard-coded, so light and dark mode stay consistent.
 - State with `ChangeNotifier` + `ListenableBuilder`; services injected with `AppScope`.
 - Screens with loading, error and empty states; buttons disabled while requests are in flight.
 - `flutter test` renders every route at phone size to catch layout errors.

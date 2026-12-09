@@ -257,7 +257,7 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
               children: [
                 Chip(
                   backgroundColor: r.isSuccess
-                      ? Colors.green.withValues(alpha: 0.15)
+                      ? context.palette.successContainer
                       : scheme.errorContainer,
                   label: Text(r.statusLine).testId('api_response_status'),
                 ),
@@ -393,8 +393,8 @@ class _RequestLogSheet extends StatelessWidget {
                                   ? Icons.check_circle_outline
                                   : Icons.error_outline,
                               color: entry.response.isSuccess
-                                  ? Colors.green
-                                  : Colors.red,
+                                  ? context.palette.success
+                                  : Theme.of(context).colorScheme.error,
                             ),
                             title: Text(entry.request.toString()),
                             subtitle: Text(
