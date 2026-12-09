@@ -23,22 +23,34 @@ class ProductThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final color = categoryColor(category);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            color.withValues(alpha: 0.18),
+            color.withValues(alpha: 0.06),
+          ],
+        ),
         borderRadius: BorderRadius.circular(size / 4),
       ),
-      child: Icon(
-        categoryIcon(category),
-        size: size / 2,
-        color: scheme.onSecondaryContainer,
-      ),
+      child: Icon(categoryIcon(category), size: size / 2, color: color),
     );
   }
 }
+
+/// Accent color per product category, from the app palette.
+Color categoryColor(String category) => switch (category) {
+  'audio' => AppColors.violet,
+  'wearables' => AppColors.tealAccent,
+  'computers' => AppColors.blue,
+  'cameras' => AppColors.coralAccent,
+  _ => AppColors.indigo,
+};
 
 /// App bar cart action with a live item-count badge.
 class CartActionButton extends StatelessWidget {

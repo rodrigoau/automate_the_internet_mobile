@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/automation/test_id.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
 
 class _Email {
@@ -80,13 +81,13 @@ class _SwipeTabState extends State<SwipeTab> {
               final email = _emails[index];
               return Dismissible(
                 key: ValueKey(email.id),
-                background: const _SwipeBackground(
-                  color: Colors.green,
+                background: _SwipeBackground(
+                  color: context.palette.success,
                   icon: Icons.archive,
                   alignment: Alignment.centerLeft,
                 ),
-                secondaryBackground: const _SwipeBackground(
-                  color: Colors.red,
+                secondaryBackground: _SwipeBackground(
+                  color: Theme.of(context).colorScheme.error,
                   icon: Icons.delete,
                   alignment: Alignment.centerRight,
                 ),

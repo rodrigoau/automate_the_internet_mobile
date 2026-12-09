@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../data/network/mock_backend.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/cart_controller.dart';
+import '../../data/repositories/settings_controller.dart';
 import '../../data/repositories/shop_repository.dart';
 import '../../data/repositories/user_repository.dart';
 
@@ -19,6 +20,20 @@ class AppServices {
   late final ShopRepository shop;
   late final UserRepository users;
   final CartController cart = CartController();
+  final SettingsController settings = SettingsController();
+
+  /// Restores the app to a fresh-install state (Settings > Reset app data).
+  void resetAll() {
+    if (auth.isLoggedIn) auth.logout();
+    cart.clear();
+    settings.reset();
+    backend
+      ..baseLatencyMs = 1200
+      ..randomLatency = false
+      ..forceServerError = false
+      ..offline = false
+      ..clearLog();
+  }
 }
 
 /// Lightweight dependency injection without third-party packages.

@@ -68,6 +68,7 @@ void main() {
   group('every route renders without layout errors', () {
     final routes = <String, Object?>{
       AppRoutes.home: null,
+      AppRoutes.settings: null,
       AppRoutes.login: null,
       AppRoutes.signup: null,
       AppRoutes.forgotPassword: null,
@@ -86,6 +87,8 @@ void main() {
       AppRoutes.users: null,
       AppRoutes.alerts: null,
       AppRoutes.gestures: null,
+      AppRoutes.challenges: null,
+      AppRoutes.device: null,
       AppRoutes.navigation: null,
       AppRoutes.navTabs: null,
       AppRoutes.navBottom: null,
@@ -124,11 +127,18 @@ void main() {
       'gestures_tab',
       ['taps', 'swipe', 'drag', 'carousel', 'zoom', 'unlock'],
     ),
+    (
+      AppRoutes.challenges,
+      'challenges_tab',
+      ['add_remove', 'controls', 'content', 'table', 'overlays'],
+    ),
   ]) {
     testWidgets('every tab of $route renders', (tester) async {
       _usePhoneScreen(tester);
       await _pumpRoute(tester, route);
       for (final tab in tabs) {
+        await tester.ensureVisible(byId('${prefix}_$tab'));
+        await tester.pumpAndSettle();
         await tester.tap(byId('${prefix}_$tab'));
         await tester.pump(const Duration(seconds: 1));
         await tester.pump(const Duration(seconds: 1));
@@ -137,6 +147,49 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('swiping the card deck updates readouts and shows next card', (
+    tester,
+  ) async {
+    _usePhoneScreen(tester);
+    await _pumpRoute(tester, AppRoutes.gestures);
+    await tester.tap(byId('gestures_tab_swipe'));
+    await tester.pumpAndSettle();
+
+    String readout(String id) => tester
+        .widget<Text>(
+          find.descendant(of: byId(id), matching: find.byType(Text)),
+        )
+        .data!;
+
+    expect(readout('gestures_swipe_card'), '#1 Indigo');
+
+    await tester.fling(
+      byId('gestures_swipe_area'),
+      const Offset(-300, 0),
+      1500,
+    );
+    // Readouts update on release, before the fly-out animation ends.
+    await tester.pump();
+    expect(readout('gestures_swipe_direction'), 'left');
+    expect(readout('gestures_swipe_count'), '1');
+    expect(readout('gestures_swipe_card'), '#2 Teal');
+    await tester.pumpAndSettle();
+
+    await tester.fling(
+      byId('gestures_swipe_area'),
+      const Offset(0, -300),
+      1500,
+    );
+    await tester.pumpAndSettle();
+    expect(readout('gestures_swipe_direction'), 'up');
+    expect(readout('gestures_swipe_count'), '2');
+
+    // A short, slow drag springs back without counting as a swipe.
+    await tester.drag(byId('gestures_swipe_area'), const Offset(20, 0));
+    await tester.pumpAndSettle();
+    expect(readout('gestures_swipe_count'), '2');
+  });
 
   testWidgets('login with valid credentials opens the profile', (tester) async {
     _usePhoneScreen(tester);

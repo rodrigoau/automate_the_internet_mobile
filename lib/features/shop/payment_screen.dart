@@ -275,15 +275,32 @@ class _CardPreview extends StatelessWidget {
         ? '•••• •••• •••• ${digits.substring(digits.length - 4)}'
         : '•••• •••• •••• ••••';
     const textStyle = TextStyle(color: Colors.white);
+    // The card preview takes the detected brand's colors.
+    final colors = switch (CardBrand.detect(number)) {
+      CardBrand.visa => AppColors.brandGradient,
+      CardBrand.mastercard => const [AppColors.coralAccent, AppColors.amber],
+      CardBrand.amex => const [AppColors.tealAccent, AppColors.sky],
+      CardBrand.unknown => const [AppColors.slate, Color(0xFF64748B)],
+    };
     return AspectRatio(
       aspectRatio: 1.75,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 350),
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF283593), Color(0xFF5C6BC0)],
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: colors,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: colors.first.withValues(alpha: 0.35),
+              blurRadius: 20,
+              offset: const Offset(0, 10),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,7 +374,7 @@ class _ProcessingOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return Positioned.fill(
       child: ColoredBox(
-        color: Colors.black54,
+        color: AppColors.brandDeep.withValues(alpha: 0.55),
         child: Center(
           child: Card(
             child: Padding(

@@ -43,7 +43,9 @@ class OrderResultScreen extends StatelessWidget {
           Icon(
             result.isSuccess ? Icons.check_circle : Icons.cancel,
             size: 96,
-            color: result.isSuccess ? Colors.green : Colors.red,
+            color: result.isSuccess
+                ? context.palette.success
+                : Theme.of(context).colorScheme.error,
           ),
           const SizedBox(height: Gaps.md),
           Text(

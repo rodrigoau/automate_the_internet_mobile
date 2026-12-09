@@ -688,7 +688,7 @@ class _RatingSectionState extends State<_RatingSection> {
                   onPressed: () => setState(() => _rating = star),
                   icon: Icon(
                     star <= _rating ? Icons.star : Icons.star_border,
-                    color: Colors.amber.shade700,
+                    color: AppColors.amber,
                     size: 32,
                   ),
                 ).actionId('controls_rating_star_$star'),

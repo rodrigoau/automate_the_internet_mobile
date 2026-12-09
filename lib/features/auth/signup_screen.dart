@@ -68,7 +68,11 @@ class _SignupScreenState extends State<SignupScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
+        icon: Icon(
+          Icons.check_circle_rounded,
+          color: context.palette.success,
+          size: 56,
+        ),
         title: const Text('Account created').testId('signup_success_title'),
         content: const Text('Your account is ready. You can now log in.'),
         actions: [
@@ -207,7 +211,7 @@ class _PasswordRulesChecklist extends StatelessWidget {
                         : Icons.radio_button_unchecked,
                     size: 18,
                     color: rule.isMetBy(password)
-                        ? Colors.green
+                        ? context.palette.success
                         : scheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: Gaps.sm),
